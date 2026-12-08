@@ -112,8 +112,8 @@ def _uppercase_user(line):
 def _upper_hex_fields(line):
     """Uppercase the last two `$` fields (checksum and edata hex) of a line.
 
-    Fits every shape here where the final two fields are hex: 19600/19700
-    (with or without SPN), 32100/32200, and the others' ciphertext tail.
+    Only valid for shapes whose last two fields are both hex: 19600/19700
+    (TGS-REP, with or without SPN) and 32100/32200 (AS-REP).
     """
     parts = line.split("$")
     parts[-2] = parts[-2].upper()
@@ -317,13 +317,14 @@ def test_m8_normalize_matches_live_echo_uppercase_hex(tmp_path, mode, example):
 
 # 19800/19900/28800/28900 also went through the Task 2 case fix (D2), but
 # have no SPN concept -- only M4/M5/M8 (via the --left oracle) apply.
+_ASREP_AES_MODES = [(32100, EXAMPLE_32100), (32200, EXAMPLE_32200)]
+
 _OTHER_AES_MODES = [
     (19800, EXAMPLE_19800),
     (19900, EXAMPLE_19900),
     (28800, EXAMPLE_28800),
     (28900, EXAMPLE_28900),
-    (32100, EXAMPLE_32100),
-    (32200, EXAMPLE_32200),
+    *_ASREP_AES_MODES,
 ]
 
 
@@ -341,13 +342,13 @@ def test_m8_other_aes_modes_normalize_matches_live_echo(tmp_path, mode, example)
 
 # 32100/32200 (AS-REP) are principal-salted like 19700: the username is part
 # of the AES salt, the realm is not, and both are echoed verbatim.
-@pytest.mark.parametrize("mode,example", [(32100, EXAMPLE_32100), (32200, EXAMPLE_32200)])
+@pytest.mark.parametrize("mode,example", _ASREP_AES_MODES)
 def test_asrep_example_recovers_password(tmp_path, mode, example):
     rc, plaintext_hex = _run_crack(tmp_path, mode, example, f"asrep-{mode}")
     assert (rc, plaintext_hex) == (0, PASSWORD_HEX)
 
 
-@pytest.mark.parametrize("mode,example", [(32100, EXAMPLE_32100), (32200, EXAMPLE_32200)])
+@pytest.mark.parametrize("mode,example", _ASREP_AES_MODES)
 def test_asrep_uppercase_hex_is_echoed_lowercased(tmp_path, mode, example):
     upper = _upper_hex_fields(example)
     assert upper != example
@@ -355,7 +356,7 @@ def test_asrep_uppercase_hex_is_echoed_lowercased(tmp_path, mode, example):
     assert echo == example
 
 
-@pytest.mark.parametrize("mode,example", [(32100, EXAMPLE_32100), (32200, EXAMPLE_32200)])
+@pytest.mark.parametrize("mode,example", _ASREP_AES_MODES)
 def test_asrep_uppercase_username_does_not_recover(tmp_path, mode, example):
     mixed = _uppercase_user(example)
     assert mixed != example
@@ -364,7 +365,7 @@ def test_asrep_uppercase_username_does_not_recover(tmp_path, mode, example):
     assert plaintext_hex is None
 
 
-@pytest.mark.parametrize("mode,example", [(32100, EXAMPLE_32100), (32200, EXAMPLE_32200)])
+@pytest.mark.parametrize("mode,example", _ASREP_AES_MODES)
 def test_asrep_normalize_matches_live_echo(tmp_path, mode, example):
     variant = _upper_hex_fields(_uppercase_user(example))
     assert variant != example

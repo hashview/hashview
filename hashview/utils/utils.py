@@ -1191,11 +1191,11 @@ def _classify_hashfile_line(line, file_type, hash_type, present_usernames):
             username = principal.split(':')[0]
         else:
             username = line.split('$')[3]
-            if hash_type in ('13100', '35300'):
-                # These wrap the principal in a star-delimited triple
-                # (*user$realm$spn*), so index 3 arrives as '*user'. Other
-                # modes keep the field as is: hashcat accepts a leading '*'
-                # in the 32100/32200 user and echoes it back verbatim.
+            if hash_type not in ('32100', '32200'):
+                # 13100/35300 wrap the principal in a star-delimited triple
+                # (*user$realm$spn*), so index 3 arrives as '*user'; strip it.
+                # 32100/32200 keep the field verbatim: hashcat accepts a
+                # leading '*' in their user and echoes it back.
                 username = username.lstrip('*')
         return ciphertext, hash_type, username
     elif file_type == 'NetNTLM':

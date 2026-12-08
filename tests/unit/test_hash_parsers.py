@@ -376,6 +376,23 @@ def test_kerberos_32200_import_keeps_a_leading_star_in_the_username(app, tmp_pat
     assert _all_usernames(hashfile_id) == {"*svc"}
 
 
+def test_kerberos_19900_import_strips_a_leading_star_from_the_username(app, tmp_path):
+    """Modes other than 32100/32200 keep stripping a leading '*' from the user."""
+    hashfile_id = _make_user_and_hashfile()
+    path = tmp_path / "tgs19900star.txt"
+    path.write_text(
+        f"$krb5tgs$18$*svc$CONTOSO.LOCAL${'a' * 32}${'b' * 64}\n")
+
+    import_hashfilehashes(
+        hashfile_id=hashfile_id,
+        hashfile_path=str(path),
+        file_type="kerberos",
+        hash_type="19900",
+    )
+
+    assert _all_usernames(hashfile_id) == {"svc"}
+
+
 def test_kerberos_etypeless_asrep_stores_the_principal_not_the_edata_blob(app, tmp_path):
     """An etype-less AS-REP (Rubeus/John: no '23$' field) must still yield the
     principal as username, not the edata blob.

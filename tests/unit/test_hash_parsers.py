@@ -259,6 +259,17 @@ def test_normalize_kerberos_hash_preserves_principal_case_for_aes_etypes():
         assert got == f"${tag}${etype}$MixedCase$CONTOSO.LOCAL${'a' * 104}", htype
 
 
+@pytest.mark.parametrize("htype,etype", [("32100", "17"), ("32200", "18")])
+def test_normalize_kerberos_hash_asrep_aes_keeps_principal_folds_hex(htype, etype):
+    """AS-REP AES (32100/32200): two hex fields folded, principal and realm kept."""
+    from hashview.utils.utils import normalize_kerberos_hash
+
+    got = normalize_kerberos_hash(
+        f"$krb5asrep${etype}$SQLSvc$CONTOSO.LOCAL${_KRB_CK18.upper()}${_KRB_ED.upper()}",
+        htype)
+    assert got == f"$krb5asrep${etype}$SQLSvc$CONTOSO.LOCAL${_KRB_CK18}${_KRB_ED}"
+
+
 def test_normalize_kerberos_hash_folds_case_for_unsalted_rc4_etypes():
     """RC4 keys are MD4(password) with no salt, so case cannot matter there.
 
@@ -321,6 +332,69 @@ def test_kerberos_import_stores_the_shape_hashcat_echoes_back(app, tmp_path):
     # the agent-upload lookup keys off this md5; it has to match
     assert stored.sub_ciphertext == get_md5_hash(echoed)
     assert _all_usernames(hashfile_id) == {"SQLSvc"}
+
+
+@pytest.mark.parametrize("htype,etype", [("32100", "17"), ("32200", "18")])
+def test_kerberos_asrep_aes_import_stores_the_shape_hashcat_echoes_back(
+        app, tmp_path, htype, etype):
+    from hashview.utils.utils import get_md5_hash
+
+    hashfile_id = _make_user_and_hashfile()
+    path = tmp_path / f"asrep{etype}.txt"
+    path.write_text(
+        f"$krb5asrep${etype}$SQLSvc$CONTOSO.LOCAL${_KRB_CK18.upper()}${_KRB_ED.upper()}\n")
+
+    import_hashfilehashes(
+        hashfile_id=hashfile_id,
+        hashfile_path=str(path),
+        file_type="kerberos",
+        hash_type=htype,
+    )
+
+    links = HashfileHashes.query.filter_by(hashfile_id=hashfile_id).all()
+    assert len(links) == 1
+    stored = Hashes.query.get(links[0].hash_id)
+    echoed = f"$krb5asrep${etype}$SQLSvc$CONTOSO.LOCAL${_KRB_CK18}${_KRB_ED}"
+    assert stored.ciphertext == echoed
+    assert str(stored.hash_type) == htype
+    assert stored.sub_ciphertext == get_md5_hash(echoed)
+    assert _all_usernames(hashfile_id) == {"SQLSvc"}
+
+
+@pytest.mark.parametrize("htype,etype", [("32100", "17"), ("32200", "18")])
+def test_kerberos_asrep_aes_import_keeps_a_leading_star_in_the_username(
+        app, tmp_path, htype, etype):
+    """Only 13100/35300 wrap the principal in stars; for 32100/32200 a leading
+    '*' is part of the user, which hashcat echoes verbatim."""
+    hashfile_id = _make_user_and_hashfile()
+    path = tmp_path / f"asrep{etype}star.txt"
+    path.write_text(f"$krb5asrep${etype}$*svc$CONTOSO.LOCAL${'a' * 24}${'b' * 64}\n")
+
+    import_hashfilehashes(
+        hashfile_id=hashfile_id,
+        hashfile_path=str(path),
+        file_type="kerberos",
+        hash_type=htype,
+    )
+
+    assert _all_usernames(hashfile_id) == {"*svc"}
+
+
+def test_kerberos_19900_import_strips_a_leading_star_from_the_username(app, tmp_path):
+    """Modes other than 32100/32200 keep stripping a leading '*' from the user."""
+    hashfile_id = _make_user_and_hashfile()
+    path = tmp_path / "tgs19900star.txt"
+    path.write_text(
+        f"$krb5tgs$18$*svc$CONTOSO.LOCAL${'a' * 32}${'b' * 64}\n")
+
+    import_hashfilehashes(
+        hashfile_id=hashfile_id,
+        hashfile_path=str(path),
+        file_type="kerberos",
+        hash_type="19900",
+    )
+
+    assert _all_usernames(hashfile_id) == {"svc"}
 
 
 def test_kerberos_etypeless_asrep_stores_the_principal_not_the_edata_blob(app, tmp_path):

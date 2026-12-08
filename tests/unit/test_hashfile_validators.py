@@ -124,6 +124,11 @@ _HASHCAT_EXAMPLES = {
         '$krb5db$17$test$TEST.LOCAL$1c41586d6c060071e08186ee214e725e',
     '28900':
         '$krb5db$18$test$TEST.LOCAL$266b5a53a6d663c3f69174f3309acada8e467c097c7973699f86286a6cf1a6c7',
+    # 32100/32200 arrived in hashcat 7.0.0; these two are from 8.0.0 master.
+    '32100':
+        '$krb5asrep$17$user$EXAMPLE.COM$a419c4030e555734b06c2629$c09a1421f96eb126c757a4b87830381f142477d9a85b2beb3093dbfd44f38ddb6016a479537fb7b36e046315869fe79187217971ff6a12c1e0a2df3f68045e03814b21f756d8981f781803d65e8572823c88979581d93cf7d768f2efced16f3719b8d1004d9e73d798de255383476bced47d1982f16be77d0feb55a1f44f58bd013fa4caee58ac614caf0f1cf9101ec9623c5b8c2a1491b73f134f074790088fdb360b5ebce0d32a8145ed00a81ddf77188e150b92d8e8ddd0285d27f1514253e5546e6bba864b362bb1e6483b26d08fa4cc268bfbefe0f690039bcc524b774599df3680c1c3431d891bfa99514a877f964e',
+    '32200':
+        '$krb5asrep$18$user$EXAMPLE.COM$aa4c494f520b27873a4de8f7$ebc9976a77f62e8ccca02d43d68bafcc66a81fcbb44a336b00ce401982f32975a5f9bcdc752643252185866685b0a30aaf50e449e392a5994e6979f23aba25f7704c90b2efa03b703c3c2f9e3617cc588ed226d0417e7742d45407878fd946d046b4a9732b9a203cb857811714b009c195b7c96b9bccb7e48832b11a4e92ecf24c49e54de8d0d5d5351445b5126db90bb7eebc7861db1e61de1175824b0a45023a6fa06c2a9d3035fdcf863bea922648e3dc28b48e39b1dec0869e7fe4de399cb52dfcf2596599da54a4bb0169c72d9496de2e137a4594e0e8a69082fc558ac9ace65d32eae5e260a65ca3f2f5871aaeee7a3b090b50f39321d120c144421e0abe7d',
 }
 
 
@@ -155,6 +160,8 @@ _KRB = {
     '19900': '$krb5pa$18$hashcat$HASHCATDOMAIN.COM$' + 'b' * 112,
     '28800': '$krb5db$17$test$TEST.LOCAL$' + 'a' * 32,
     '28900': '$krb5db$18$test$TEST.LOCAL$' + 'b' * 64,
+    '32100': '$krb5asrep$17$user$EXAMPLE.COM$' + 'f' * 24 + '$' + _ED,
+    '32200': '$krb5asrep$18$user$EXAMPLE.COM$' + 'c' * 24 + '$' + _ED,
 }
 
 
@@ -225,6 +232,50 @@ def test_kerberos_edata2_floor_is_64_hex(htype, vec_prefix, checksum_len):
     _ok(validate_kerberos_hashfile, [head + 'b' * 65], htype)      # odd lengths are fine
     for n in (32, 62, 63):
         _bad(validate_kerberos_hashfile, [head + 'b' * n], htype)
+
+
+@pytest.mark.parametrize("htype,etype", [('32100', '17'), ('32200', '18')])
+def test_kerberos_asrep_aes_shape_matches_hashcat(htype, etype):
+    """32100/32200 swept against hashcat 8.0.0 master (the modes date from 7.0.0).
+
+    Unlike the TGS-REP modes, edata2 must be an EVEN number of hex characters.
+    """
+    ck = 'a' * 24
+
+    def line(user='user', realm='EXAMPLE.COM', ck=ck, ed='b' * 64, et=etype):
+        return f'$krb5asrep${et}${user}${realm}${ck}${ed}'
+
+    def ok(ln):
+        _ok(validate_kerberos_hashfile, [ln], htype)
+
+    def bad(ln):
+        _bad(validate_kerberos_hashfile, [ln], htype)
+
+    ok(line())
+    ok(line(ed='b' * 2048))
+    for odd_user in ('us*er', 'us:er', 'us er', 'us@er'):
+        ok(line(user=odd_user))
+    bad(line(ck='a' * 23))
+    bad(line(ck='a' * 25))
+    for n in (62, 63, 65, 129):
+        bad(line(ed='b' * n))
+    bad(line(ed='b' * 66 + 'z'))                               # even length, one non-hex
+    bad(line(ed='z' * 64))                                     # non-hex
+    bad(line(et='17' if etype == '18' else '18'))              # other AES etype
+    bad(line(et='23'))
+    bad(f'$krb5asrep$user$EXAMPLE.COM${ck}${"b" * 64}')        # etype missing
+    bad(f'$krb5asrep${etype}$user$EXAMPLE.COM$*HTTP/dc01*${ck}${"b" * 64}')  # SPN
+    bad(line(user=''))
+    bad(line(realm=''))
+
+
+def test_kerberos_asrep_aes_and_rc4_asrep_are_not_interchangeable():
+    _bad(validate_kerberos_hashfile, [_KRB['32200']], '18200')
+    _bad(validate_kerberos_hashfile, [_KRB['32100']], '18200')
+    _bad(validate_kerberos_hashfile, [_KRB['18200']], '32200')
+    _bad(validate_kerberos_hashfile, [_KRB['18200']], '32100')
+    _bad(validate_kerberos_hashfile, [_KRB['32100']], '32200')
+    _bad(validate_kerberos_hashfile, [_KRB['32200']], '32100')
 
 
 # --- shapes real tools emit ------------------------------------------------
@@ -541,7 +592,7 @@ def test_form_choices_complete_and_lm_excluded():
     nums = [int(v) for v in ht]
     assert nums == sorted(nums)
     # the categorized selects are the right kinds, sequential, LM-free
-    assert vals(KERBEROS_HASH_TYPE_CHOICES) == ['7500', '13100', '18200', '19600', '19700', '19800', '19900', '28800', '28900']
+    assert vals(KERBEROS_HASH_TYPE_CHOICES) == ['7500', '13100', '18200', '19600', '19700', '19800', '19900', '28800', '28900', '32100', '32200']
     assert vals(NETNTLM_HASH_TYPE_CHOICES) == ['5500', '5600', '27000', '27100']
     assert vals(SHADOW_HASH_TYPE_CHOICES) == ['500', '1500', '1800', '3200', '7400', '12400', '15100']
 

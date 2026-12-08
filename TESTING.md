@@ -468,7 +468,7 @@ own behavior would only show up here, against the live binary.
 
 `tests/hashcat_interop/test_kerberos_aes_interop.py` drives the real `hashcat`
 binary (never a mock) and asserts, across all AES-mode Kerberos types
-(19600/19700/19800/19900/28800/28900):
+(19600/19700/19800/19900/28800/28900/32100/32200):
 
 - both the no-SPN and Impacket SPN-bearing input forms are accepted
 - hashcat strips the SPN from its echoed line

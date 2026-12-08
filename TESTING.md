@@ -470,11 +470,11 @@ own behavior would only show up here, against the live binary.
 binary (never a mock) and asserts, across all AES-mode Kerberos types
 (19600/19700/19800/19900/28800/28900/32100/32200):
 
-- both the no-SPN and Impacket SPN-bearing input forms are accepted
-- hashcat strips the SPN from its echoed line
+- (TGS-REP, 19600/19700 only) both the no-SPN and Impacket SPN-bearing input forms are accepted
+- (TGS-REP, 19600/19700 only) hashcat strips the SPN from its echoed line
 - hex fields are lowercased in the echo
 - username and realm are echoed verbatim
-- the all-star form (`$krb5tgs$<ver>$*user*realm*spn*$...`) is rejected
+- (TGS-REP, 19600/19700 only) the all-star form (`$krb5tgs$<ver>$*user*realm*spn*$...`) is rejected
 - the username is part of the AES salt, so its case must survive import
   (realm case is preserved only so the stored ciphertext matches hashcat's
   verbatim echo — the realm itself is not part of the salt)

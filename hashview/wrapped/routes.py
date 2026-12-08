@@ -122,9 +122,9 @@ def wrapped_list():
     ntlm_filter = (Hashes.hash_type == 1000,)
     ntlmv1_filter = (Hashes.hash_type.in_((5500, 27000)),)
     ntlmv2_filter = (Hashes.hash_type.in_((5600, 27100)),)
-    kerberos_filter = (Hashes.hash_type.in_((7500, 13100, 18200, 19600, 19700, 19800, 19900)),)
+    kerberos_filter = (Hashes.hash_type.in_((7500, 13100, 18200, 19600, 19700, 19800, 19900, 32100, 32200)),)
     kerberos_task_filter = (Hashes.hash_type.in_(
-        (7500, 13100, 18200, 19600, 19700, 19800, 19900, 35300, 35400)),)
+        (7500, 13100, 18200, 19600, 19700, 19800, 19900, 32100, 32200, 35300, 35400)),)
     dcc2_filter = (Hashes.hash_type == 2100,)
 
     # ---- Longest recovered passwords ----

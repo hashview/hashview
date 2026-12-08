@@ -917,12 +917,15 @@ _KRB_TGS_AES_SPN_RE = re.compile(
 
 
 # Kerberos modes whose long-term key is salted with REALM + principal, i.e. the
-# AES etypes (17/18). Measured on hashcat 6.2.6 by upper-casing the principal in
-# each mode's own example hash: 19600/19700/19800/19900/28800/28900 stop cracking
-# (0/1 recovered), while the RC4 etypes 7500/13100/18200 still crack because
-# their key is MD4(password) with no salt at all. So the principal's case is
-# load-bearing for exactly these six, and folding it silently destroys the hash.
-_KRB_PRINCIPAL_SALTED = frozenset({'19600', '19700', '19800', '19900', '28800', '28900'})
+# AES etypes (17/18). Measured by upper-casing the principal in each mode's own
+# example hash: 19600/19700/19800/19900/28800/28900 stop cracking on hashcat
+# 6.2.6 (0/1 recovered), and so do 32100/32200 on hashcat 8.0.0 master (6.2.6
+# predates those two modes). The RC4 etypes 7500/13100/18200 still crack
+# because their key is MD4(password) with no salt at all. So the principal's
+# case is load-bearing for exactly these eight, and folding it silently
+# destroys the hash.
+_KRB_PRINCIPAL_SALTED = frozenset({'19600', '19700', '19800', '19900', '28800', '28900',
+                                   '32100', '32200'})
 
 
 def normalize_kerberos_hash(line, hash_type):
@@ -1187,9 +1190,13 @@ def _classify_hashfile_line(line, file_type, hash_type, present_usernames):
                 (field for field in line.split('$') if ':' in field), '')
             username = principal.split(':')[0]
         else:
-            # 13100/35300 wrap the principal in a star-delimited triple
-            # (*user$realm$spn*), so index 3 arrives as '*user'.
-            username = line.split('$')[3].lstrip('*')
+            username = line.split('$')[3]
+            if hash_type in ('13100', '35300'):
+                # These wrap the principal in a star-delimited triple
+                # (*user$realm$spn*), so index 3 arrives as '*user'. Other
+                # modes keep the field as is: hashcat accepts a leading '*'
+                # in the 32100/32200 user and echoes it back verbatim.
+                username = username.lstrip('*')
         return ciphertext, hash_type, username
     elif file_type == 'NetNTLM':
         # 5600, domain is case sensitve. Hashcat returns username in
@@ -3841,6 +3848,17 @@ _KERBEROS_RE = {
     '19900': re.compile(r'^\$krb5pa\$18\$[^$]+\$[^$]+\$[0-9a-fA-F]{104,112}$'),
     '28800': re.compile(r'^\$krb5db\$17\$[^$]+\$[^$]+\$[0-9a-fA-F]{32}$'),
     '28900': re.compile(r'^\$krb5db\$18\$[^$]+\$[^$]+\$[0-9a-fA-F]{64}$'),
+    # AS-REP for the AES etypes. Swept on hashcat 8.0.0 (the modes arrived in
+    # 7.0.0, after the 6.2.6 sweep above): the checksum is exactly 24 hex, and
+    # edata2 must be an EVEN number of hex characters, at least 64 -- unlike
+    # the TGS-REP modes, an odd length is rejected. No SPN field, and the
+    # etype field is mandatory. hashcat accepts '*', ':' and spaces inside the
+    # principal and echoes them back verbatim, so the principal and realm are
+    # matched with [^$]+ only.
+    '32100': re.compile(
+        r'^\$krb5asrep\$17\$[^$]+\$[^$]+\$[0-9a-fA-F]{24}\$(?:[0-9a-fA-F]{2}){32,}$'),
+    '32200': re.compile(
+        r'^\$krb5asrep\$18\$[^$]+\$[^$]+\$[0-9a-fA-F]{24}\$(?:[0-9a-fA-F]{2}){32,}$'),
 }
 # 35300/35400 are the NT-optimised variants of 13100/18200 with an identical
 # on-the-wire hash format, so they reuse those patterns.
@@ -3853,7 +3871,7 @@ def validate_kerberos_hashfile(hashfile_path, hash_type):
     pattern = _KERBEROS_RE.get(hash_type)
     if pattern is None:
         return ('Sorry. The only supported Kerberos Hash Types are: 7500, 13100, '
-                '18200, 19600, 19700, 19800, 19900, 28800, 28900, 35300 and 35400.')
+                '18200, 19600, 19700, 19800, 19900, 28800, 28900, 32100, 32200, 35300 and 35400.')
 
     def check(line, line_no):
         if not pattern.match(line):

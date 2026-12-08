@@ -495,6 +495,8 @@ HASH_TYPE_CHOICES = [
     ('29700', '(29700) KeePass 1 (AES/Twofish) and KeePass 2 (AES) - keyfile only mode'),
     ('30000', '(30000) Python Werkzeug MD5 (HMAC-MD5 (key = $salt))'),
     ('30120', '(30120) Python Werkzeug SHA256 (HMAC-SHA256 (key = $salt))'),
+    ('32100', '(32100) Kerberos 5, etype 17, AS-REP'),
+    ('32200', '(32200) Kerberos 5, etype 18, AS-REP'),
     ('99999', '(99999) Plaintext'),
 ]
 
@@ -509,6 +511,8 @@ KERBEROS_HASH_TYPE_CHOICES = [
     ('19900', '(19900) Kerberos 5, etype 18, Pre-Auth'),
     ('28800', '(28800) Kerberos 5, etype 17, DB'),
     ('28900', '(28900) Kerberos 5, etype 18, DB'),
+    ('32100', '(32100) Kerberos 5, etype 17, AS-REP'),
+    ('32200', '(32200) Kerberos 5, etype 18, AS-REP'),
 ]
 
 NETNTLM_HASH_TYPE_CHOICES = [
@@ -832,6 +836,8 @@ HASH_ONLY_AUTO_RULES = {
     '29542': ('prefix', '$luks$'),
     '29543': ('prefix', '$luks$'),
     '29700': ('prefix', '$keepass$'),
+    '32100': ('prefix', '$krb5asrep$17$'),
+    '32200': ('prefix', '$krb5asrep$18$'),
 }
 
 
@@ -863,9 +869,10 @@ HASH_ONLY_AUTO_RULES = {
 #     10700, 10900, 11300, 11400, 11900, 12000, 12001, 12100, 12700, 15200, 16400;
 #   * the format carries a free-text field hashcat hands back untouched, which
 #     'fields' would fold if it ever held a hex-looking value ('deadbeef' is a
-#     plausible account name) -- 13100, 18200, 19600, 19700 (the Kerberos
-#     principal and realm) and 28700 (the AWS region and service). The Kerberos
-#     ones have normalize_kerberos_hash on their own file_type in any case;
+#     plausible account name) -- 13100, 18200, 19600, 19700, 32100, 32200 (the
+#     Kerberos principal and realm) and 28700 (the AWS region and service). The
+#     Kerberos ones have normalize_kerberos_hash on their own file_type in any
+#     case;
 #   * hashcat refuses a re-cased hash outright, so there was nothing to measure
 #     -- 8000 (Sybase ASE) among them, which will not load upper-case hex at all.
 HASH_CASE_RULES = {

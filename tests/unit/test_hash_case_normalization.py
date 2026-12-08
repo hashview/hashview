@@ -152,10 +152,11 @@ def test_a_text_salt_is_never_folded():
 
 
 def test_kerberos_principal_salted_modes_keep_their_case():
-    """19600/19700/19800/19900/28800/28900 salt the key with REALM + principal.
+    """19600/19700/19800/19900/28800/28900/32100/32200 salt the key with REALM + principal.
     They are handled by normalize_kerberos_hash on their own file_type, and must
     not pick up a rule here that would fold the principal."""
-    for mode in ('19600', '19700', '19800', '19900', '28800', '28900'):
+    for mode in ('19600', '19700', '19800', '19900', '28800', '28900',
+                 '32100', '32200'):
         rule = HASH_CASE_RULES.get(mode)
         if rule is None:
             continue
@@ -166,7 +167,7 @@ def test_kerberos_principal_salted_modes_keep_their_case():
 # a hex-looking value: a Kerberos principal or realm ('deadbeef' is a legal
 # account name), an AWS region/service. A 'fields' rule would fold it and make
 # the hash unmatchable, so these are excluded from the table outright.
-FREE_TEXT_FIELD_MODES = {'13100', '18200', '19600', '19700', '28700'}
+FREE_TEXT_FIELD_MODES = {'13100', '18200', '19600', '19700', '28700', '32100', '32200'}
 
 
 @pytest.mark.parametrize('mode', sorted(FREE_TEXT_FIELD_MODES))
